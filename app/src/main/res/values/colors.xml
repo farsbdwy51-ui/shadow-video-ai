@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cinema_obsidian">#FF05050A</color>
+    <color name="cinema_surface">#FF0D0E1A</color>
+    <color name="cinema_violet">#FF8B5CF6</color>
+    <color name="cinema_blue">#FF38BDF8</color>
+</resources>

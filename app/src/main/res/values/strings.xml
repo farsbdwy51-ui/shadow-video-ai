@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Shadow Video AI</string>
+    <string name="studio_subtitle">AI Cinema Production Studio V99</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="hero_banner_desc">Shadow Video AI Cinema Control Room</string>
+    <string name="empty_stage_desc">Empty Cinema Stage</string>
+    <string name="error_generic">An unexpected studio error occurred.</string>
+</resources>

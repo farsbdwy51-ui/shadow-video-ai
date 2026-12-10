@@ -1,0 +1,6 @@
+{
+  "name": "Shadow Video AI",
+  "description": "AI Cinema Production Studio for creating multi-scene movies, consistent characters, voiceovers, and timeline edits via natural chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

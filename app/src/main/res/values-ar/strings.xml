@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Shadow Video AI</string>
+    <string name="studio_subtitle">استوديو الإنتاج السينمائي الذكي V99</string>
+    <string name="sign_in_with_google">تسجيل الدخول بحساب Google</string>
+    <string name="sign_out">تسجيل الخروج</string>
+    <string name="hero_banner_desc">غرفة تحكم استوديو Shadow Video AI السينمائية</string>
+    <string name="empty_stage_desc">مسرح سينمائي فارغ</string>
+    <string name="error_generic">حدث خطأ غير متوقع في الاستوديو.</string>
+</resources>

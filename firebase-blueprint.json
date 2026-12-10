@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated filmmaker studio profile and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Creator display name" },
+        "language": { "type": "string", "enum": ["ar", "en"], "description": "Preferred UI language" },
+        "preferredEngineId": { "type": "string", "description": "Active video engine identifier" },
+        "dailyAiCalls": { "type": "integer", "description": "Tracked AI requests count" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "language", "preferredEngineId", "dailyAiCalls", "createdAt", "updatedAt"]
+    },
+    "MovieProject": {
+      "title": "MovieProject",
+      "description": "AI cinema production project with story, world, and duration tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "prompt": { "type": "string" },
+        "targetDurationSec": { "type": "integer" },
+        "actualDurationSec": { "type": "integer" },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1"] },
+        "status": { "type": "string", "enum": ["DRAFT", "PLANNING", "GENERATING", "READY", "EXPORTED", "ERROR"] },
+        "storyline": { "type": "string" },
+        "worldBuilding": { "type": "string" },
+        "musicMood": { "type": "string" },
+        "language": { "type": "string", "enum": ["ar", "en"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "prompt", "targetDurationSec", "actualDurationSec", "aspectRatio", "status", "storyline", "worldBuilding", "musicMood", "language", "createdAt", "updatedAt"]
+    },
+    "CharacterProfile": {
+      "title": "CharacterProfile",
+      "description": "Consistent character identity profile across all movie scenes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "ageAppearance": { "type": "string" },
+        "facialFeatures": { "type": "string" },
+        "hairStyleColor": { "type": "string" },
+        "outfit": { "type": "string" },
+        "voiceStyle": { "type": "string" },
+        "voicePitch": { "type": "number" },
+        "voiceRate": { "type": "number" },
+        "visualSeedPrompt": { "type": "string" },
+        "portraitPath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "name", "role", "ageAppearance", "facialFeatures", "hairStyleColor", "outfit", "voiceStyle", "voicePitch", "voiceRate", "visualSeedPrompt", "createdAt", "updatedAt"]
+    },
+    "MovieScene": {
+      "title": "MovieScene",
+      "description": "Individual scene unit with cinematography, dialogue, media paths, and timeline metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "orderIndex": { "type": "integer" },
+        "title": { "type": "string" },
+        "cinematicPrompt": { "type": "string" },
+        "location": { "type": "string" },
+        "cameraMovement": { "type": "string" },
+        "dialogue": { "type": "string" },
+        "narration": { "type": "string" },
+        "soundEffects": { "type": "string" },
+        "subtitleText": { "type": "string" },
+        "durationSec": { "type": "integer" },
+        "trimStartMs": { "type": "integer" },
+        "trimEndMs": { "type": "integer" },
+        "transitionType": { "type": "string", "enum": ["CUT", "FADE", "DISSOLVE"] },
+        "engineId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "QUEUED", "GENERATING", "COMPLETED", "FAILED"] },
+        "characterIds": { "type": "array" },
+        "keyframePath": { "type": "string" },
+        "videoClipPath": { "type": "string" },
+        "audioClipPath": { "type": "string" },
+        "errorMessage": { "type": "string" },
+        "retryCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "orderIndex", "title", "cinematicPrompt", "location", "cameraMovement", "dialogue", "narration", "soundEffects", "subtitleText", "durationSec", "trimStartMs", "trimEndMs", "transitionType", "engineId", "status", "characterIds", "retryCount", "createdAt", "updatedAt"]
+    },
+    "DirectorMessage": {
+      "title": "DirectorMessage",
+      "description": "Conversational AI Movie Director chat turn.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "director"] },
+        "text": { "type": "string" },
+        "actionSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "role", "text", "createdAt"]
+    },
+    "ProductionJob": {
+      "title": "ProductionJob",
+      "description": "Smart Production Manager persistent background task record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "sceneId": { "type": "string" },
+        "taskType": { "type": "string", "enum": ["KEYFRAME", "VIDEO", "VOICE", "COMPOSE", "EXPORT"] },
+        "status": { "type": "string", "enum": ["QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"] },
+        "progress": { "type": "integer" },
+        "retryCount": { "type": "integer" },
+        "errorLog": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "sceneId", "taskType", "status", "progress", "retryCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User studio profile document"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/MovieProject" },
+      "description": "Movie projects owned by the authenticated user"
+    },
+    "/users/{userId}/projects/{projectId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/CharacterProfile" },
+      "description": "Characters belonging to a movie project"
+    },
+    "/users/{userId}/projects/{projectId}/scenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/MovieScene" },
+      "description": "Ordered scenes belonging to a movie project"
+    },
+    "/users/{userId}/projects/{projectId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectorMessage" },
+      "description": "AI Director chat conversation for a project"
+    },
+    "/users/{userId}/projects/{projectId}/productionJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/ProductionJob" },
+      "description": "Smart Production Manager task queue and history"
+    }
+  }
+}
