@@ -20,6 +20,7 @@ import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
@@ -298,31 +299,39 @@ class AiMovieDirector {
         thinkingConfig = thinkingConfig { thinkingLevel = level }
     }
 
-    private val primaryPlanModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-4-hydrogen",
-            generationConfig = moviePlanConfig(ThinkingLevel.LOW)
+    // Free-tier model chain: the model with the highest free daily allowance first
+    // (15 RPM / 500 RPD on this project), then the next free text model, then the heavier one.
+    private val planModelChain by lazy {
+        listOf(
+            Firebase.ai.generativeModel(
+                modelName = "gemini-3.5-flash-lite",
+                generationConfig = moviePlanConfig(ThinkingLevel.MINIMAL)
+            ),
+            Firebase.ai.generativeModel(
+                modelName = "gemini-3.1-flash-lite",
+                generationConfig = moviePlanConfig(ThinkingLevel.MINIMAL)
+            ),
+            Firebase.ai.generativeModel(
+                modelName = "gemini-4-hydrogen",
+                generationConfig = moviePlanConfig(ThinkingLevel.LOW)
+            )
         )
     }
 
-    private val fallbackPlanModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.5-flash-lite",
-            generationConfig = moviePlanConfig(ThinkingLevel.MINIMAL)
-        )
-    }
-
-    private val primaryChatModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-4-hydrogen",
-            generationConfig = chatActionConfig(ThinkingLevel.LOW)
-        )
-    }
-
-    private val fallbackChatModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.5-flash-lite",
-            generationConfig = chatActionConfig(ThinkingLevel.MINIMAL)
+    private val chatModelChain by lazy {
+        listOf(
+            Firebase.ai.generativeModel(
+                modelName = "gemini-3.5-flash-lite",
+                generationConfig = chatActionConfig(ThinkingLevel.MINIMAL)
+            ),
+            Firebase.ai.generativeModel(
+                modelName = "gemini-3.1-flash-lite",
+                generationConfig = chatActionConfig(ThinkingLevel.MINIMAL)
+            ),
+            Firebase.ai.generativeModel(
+                modelName = "gemini-4-hydrogen",
+                generationConfig = chatActionConfig(ThinkingLevel.LOW)
+            )
         )
     }
 
@@ -340,22 +349,28 @@ class AiMovieDirector {
     }
 
     private suspend fun <T> runWithFallback(
-        primary: GenerativeModel,
-        fallback: GenerativeModel,
+        models: List<GenerativeModel>,
         block: suspend (GenerativeModel) -> T
     ): T {
-        try {
-            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
-        } catch (e: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Primary Gemini model timed out; failing over to flash-lite", e)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (!isTransientAiFailure(e)) throw e
-            Log.w(TAG, "Primary Gemini model transient failure; failing over to flash-lite", e)
+        var lastError: Exception? = null
+        for (index in models.indices) {
+            try {
+                val timeoutMs = if (index == 0) PRIMARY_TIMEOUT_MS else FALLBACK_TIMEOUT_MS
+                return withTimeout(timeoutMs) { block(models[index]) }
+            } catch (e: TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                lastError = e
+                Log.w(TAG, "Gemini model attempt ${index + 1} timed out; trying the next free model", e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+                if (!isTransientAiFailure(e)) throw e
+                Log.w(TAG, "Gemini model attempt ${index + 1} hit a limit; trying the next free model", e)
+                delay(2000L * (index + 1))
+            }
         }
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+        throw lastError ?: IllegalStateException("All free Gemini models are busy right now. Try again in a minute.")
     }
 
     suspend fun generateMoviePlan(
@@ -383,7 +398,7 @@ class AiMovieDirector {
             - Ensure every scene connects narratively to the previous scene.
         """.trimIndent()
 
-        val jsonString = runWithFallback(primaryPlanModel, fallbackPlanModel) { model ->
+        val jsonString = runWithFallback(planModelChain) { model ->
             val sb = StringBuilder()
             model.generateContentStream(directive).collect { chunk ->
                 val delta = chunk.text
@@ -424,7 +439,7 @@ class AiMovieDirector {
             content(if (role == "director") "model" else "user") { text(text) }
         }
 
-        val jsonString = runWithFallback(primaryChatModel, fallbackChatModel) { model ->
+        val jsonString = runWithFallback(chatModelChain) { model ->
             val chat = model.startChat(history = chatHistory)
             val sb = StringBuilder()
             chat.sendMessageStream(contextSummary).collect { chunk ->
