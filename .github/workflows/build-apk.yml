@@ -31,13 +31,13 @@ jobs:
         run: |
           printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           test -s app/google-services.json
-          head -c 60 app/google-services.json
 
-      - name: Create debug keystore
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          keytool -genkeypair -v -keystore debug.keystore -storepass android \
-            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > debug.keystore
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:'
 
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
