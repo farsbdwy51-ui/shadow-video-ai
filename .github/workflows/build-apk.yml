@@ -25,6 +25,14 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Write Firebase config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          test -s app/google-services.json
+          head -c 60 app/google-services.json
+
       - name: Create debug keystore
         run: |
           keytool -genkeypair -v -keystore debug.keystore -storepass android \
@@ -39,6 +47,12 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/debug/*.apk out/ShadowVideoAI.apk
           ls -l out
+
+      - name: Verify APK
+        run: |
+          file out/ShadowVideoAI.apk
+          sha256sum out/ShadowVideoAI.apk
+          unzip -l out/ShadowVideoAI.apk | tail -3
 
       - uses: actions/upload-artifact@v4
         with:
