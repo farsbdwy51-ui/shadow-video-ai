@@ -19,8 +19,10 @@ import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 
@@ -92,14 +94,12 @@ class CharacterConsistencyEngine(private val context: Context) {
         character: CharacterProfile
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val model = createImageModel(AspectRatioOption.SQUARE_1_1)
             val prompt = buildLockedCharacterPrompt(character)
-            val bitmap = withTimeout(IMAGE_TIMEOUT_MS) {
-                val response = model.generateContent(prompt)
-                response.candidates.firstOrNull()
-                    ?.content?.parts?.filterIsInstance<ImagePart>()
-                    ?.firstOrNull()?.image
-            } ?: return@withContext Result.failure(IllegalStateException("Nano Banana returned no portrait image."))
+            val seed = character.id.ifBlank { character.name }.hashCode()
+            val bitmap = withTimeoutOrNull(IMAGE_TIMEOUT_MS) {
+                fetchFreeImage(prompt, AspectRatioOption.SQUARE_1_1, seed)
+            } ?: geminiImage(prompt, AspectRatioOption.SQUARE_1_1, emptyList())
+            ?: return@withContext Result.failure(IllegalStateException("No image service returned a portrait. Check the connection and try again."))
 
             val file = saveBitmap(projectId, "char_${character.id.ifBlank { character.name.hashCode().toString() }}.jpg", bitmap)
             Result.success(file.absolutePath)
@@ -119,7 +119,6 @@ class CharacterConsistencyEngine(private val context: Context) {
         aspectRatio: AspectRatioOption
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val model = createImageModel(aspectRatio)
             val promptText = buildLockedScenePrompt(scene, characters, worldBuilding)
 
             val refBitmaps = characters
@@ -127,21 +126,11 @@ class CharacterConsistencyEngine(private val context: Context) {
                 .mapNotNull { c -> loadScaledBitmap(c.portraitPath!!) }
                 .take(3)
 
-            val bitmap = withTimeout(IMAGE_TIMEOUT_MS) {
-                val response = if (refBitmaps.isNotEmpty()) {
-                    model.generateContent(
-                        content {
-                            refBitmaps.forEach { image(it) }
-                            text("Use the attached character reference portraits to preserve exact facial identity, hair, and clothing. $promptText")
-                        }
-                    )
-                } else {
-                    model.generateContent(promptText)
-                }
-                response.candidates.firstOrNull()
-                    ?.content?.parts?.filterIsInstance<ImagePart>()
-                    ?.firstOrNull()?.image
-            } ?: return@withContext Result.failure(IllegalStateException("Nano Banana returned no keyframe image."))
+            val seed = scene.id.ifBlank { scene.orderIndex.toString() }.hashCode()
+            val bitmap = withTimeoutOrNull(IMAGE_TIMEOUT_MS) {
+                fetchFreeImage(promptText, aspectRatio, seed)
+            } ?: geminiImage(promptText, aspectRatio, refBitmaps)
+            ?: return@withContext Result.failure(IllegalStateException("No image service returned a keyframe. Check the connection and try again."))
 
             val outFile = saveBitmap(projectId, "scene_${scene.id.ifBlank { scene.orderIndex.toString() }}_kf.jpg", bitmap)
             Result.success(outFile.absolutePath)
@@ -150,6 +139,82 @@ class CharacterConsistencyEngine(private val context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to generate scene keyframe", e)
             Result.failure(e)
+        }
+    }
+
+    private fun freeImageUrl(prompt: String, aspectRatio: AspectRatioOption, seed: Int): String {
+        val (w, h) = when (aspectRatio) {
+            AspectRatioOption.LANDSCAPE_16_9 -> 1280 to 720
+            AspectRatioOption.PORTRAIT_9_16 -> 720 to 1280
+            AspectRatioOption.SQUARE_1_1 -> 1024 to 1024
+        }
+        val encoded = java.net.URLEncoder.encode(prompt.take(1500), "UTF-8")
+        return "https://image.pollinations.ai/prompt/$encoded?width=$w&height=$h&nologo=true&seed=$seed&model=flux"
+    }
+
+    // Free, keyless image generation. Used first because the project has no free Gemini image quota.
+    private suspend fun fetchFreeImage(
+        prompt: String,
+        aspectRatio: AspectRatioOption,
+        seed: Int
+    ): Bitmap? {
+        val url = try {
+            freeImageUrl(prompt, aspectRatio, seed)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not build free image URL", e)
+            return null
+        }
+        val client = okhttp3.OkHttpClient.Builder()
+            .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(150, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        repeat(3) { attempt ->
+            try {
+                val request = okhttp3.Request.Builder().url(url).build()
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val bytes = response.body?.bytes()
+                        if (bytes != null && bytes.isNotEmpty()) {
+                            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            if (bitmap != null) return bitmap
+                        }
+                    } else {
+                        Log.w(TAG, "Free image endpoint HTTP ${response.code} (attempt ${attempt + 1})")
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Free image endpoint failed (attempt ${attempt + 1})", e)
+            }
+            if (attempt < 2) delay(6000L * (attempt + 1))
+        }
+        return null
+    }
+
+    private suspend fun geminiImage(prompt: String, aspectRatio: AspectRatioOption, refs: List<Bitmap>): Bitmap? {
+        return try {
+            val model = createImageModel(aspectRatio)
+            withTimeout(IMAGE_TIMEOUT_MS) {
+                val response = if (refs.isNotEmpty()) {
+                    model.generateContent(
+                        content {
+                            refs.forEach { image(it) }
+                            text("Use the attached character reference portraits to preserve exact facial identity, hair, and clothing. $prompt")
+                        }
+                    )
+                } else {
+                    model.generateContent(prompt)
+                }
+                response.candidates.firstOrNull()
+                    ?.content?.parts?.filterIsInstance<ImagePart>()
+                    ?.firstOrNull()?.image
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Gemini image model unavailable (free quota may be zero)", e)
+            null
         }
     }
 
