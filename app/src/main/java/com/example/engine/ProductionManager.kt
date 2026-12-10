@@ -37,7 +37,7 @@ class ProductionManager(
 ) {
     companion object {
         private const val TAG = "ProductionManager"
-        private const val MAX_RETRIES = 3
+        private const val MAX_RETRIES = 4
 
         fun computeVerifiedActualDurationSec(scenes: List<MovieScene>): Long {
             return scenes
@@ -237,7 +237,11 @@ class ProductionManager(
                 attempt++
                 Log.w(TAG, "Scene ${scene.orderIndex + 1} failed attempt $attempt", e)
                 if (attempt < MAX_RETRIES) {
-                    delay(1200L * attempt)
+                    val msg = e.localizedMessage.orEmpty().lowercase()
+                    val quotaHit = msg.contains("429") || msg.contains("quota") ||
+                        msg.contains("rate limit") || msg.contains("resource_exhausted") ||
+                        msg.contains("exceeded")
+                    delay(if (quotaHit) 20000L * attempt else 5000L * attempt)
                 }
             }
         }
