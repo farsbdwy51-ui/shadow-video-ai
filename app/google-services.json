@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "766280049592",
+    "project_id": "gen-lang-client-0981058236",
+    "storage_bucket": "gen-lang-client-0981058236.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:766280049592:android:0cecfffd237c0cbb04a54d",
+        "android_client_info": {
+          "package_name": "com.aistudio.shadowvideo.mrxvkp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "766280049592-cvkmsk9ojstlp4ummf56ucvecc6e8an5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyUDoydsOU0csLwjWMT_FP8V7f12lQww"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "766280049592-cvkmsk9ojstlp4ummf56ucvecc6e8an5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
